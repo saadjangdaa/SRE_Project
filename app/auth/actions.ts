@@ -1,4 +1,5 @@
 "use server";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -27,8 +28,10 @@ export async function signup(_: AuthState, form: FormData): Promise<AuthState> {
   }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { email, password, full_name, phone, role } = parsed.data;
+  const h = await headers();
+  const origin = h.get("origin") ?? `https://${h.get("host")}`;
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { full_name, phone, role } } });
+  const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${origin}/auth/callback`, data: { full_name, phone, role } } });
   if (error) return { error: error.message };
   if (!data.session) return { error: "Account created. Check your email to confirm, then log in." };
   redirect(home(role));
